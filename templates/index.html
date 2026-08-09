@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopify Audit Agent</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🛍️</text></svg>">
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --panel2: #1c2230; --line: #262d36;
+    --text: #e6edf3; --muted: #8b949e; --accent: #2f81f7;
+    --green: #3fb950; --amber: #d29922; --red: #f85149; --purple: #a371f7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.55 ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    position: sticky; top: 0; z-index: 10; background: rgba(13,17,23,.92);
+    backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+    padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 16px;
+    align-items: center;
+  }
+  header h1 { margin: 0; font-size: 16px; font-weight: 650; }
+  .spacer { flex: 1; }
+  .who { font-size: 12px; color: var(--muted); }
+  .who a { color: var(--muted); }
+  main { max-width: 1080px; margin: 0 auto; padding: 24px; }
+
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 16px; margin-bottom: 20px;
+  }
+  .controls label { font-size: 13px; color: var(--muted); }
+  input[type=number] {
+    width: 72px; padding: 7px 9px; border-radius: 7px; background: #0d1117;
+    border: 1px solid var(--line); color: var(--text); font-size: 14px;
+  }
+  button {
+    padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--panel2); color: var(--text); font-size: 13px;
+    font-weight: 550; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: #3d4654; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.btn-approve { background: rgba(63,185,80,.14); border-color: rgba(63,185,80,.5); color: var(--green); }
+  button.btn-skip { background: rgba(248,81,73,.12); border-color: rgba(248,81,73,.45); color: var(--red); }
+  button.on { outline: 2px solid currentColor; outline-offset: -1px; }
+
+  .status { font-size: 13px; color: var(--muted); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+         background: var(--muted); margin-right: 6px; vertical-align: 1px; }
+  .dot.running { background: var(--accent); animation: pulse 1.2s infinite; }
+  .dot.done { background: var(--green); }
+  .dot.error { background: var(--red); }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  .banner {
+    padding: 12px 14px; border-radius: 10px; font-size: 13px; margin-bottom: 20px;
+    background: rgba(248,81,73,.1); border: 1px solid rgba(248,81,73,.4);
+    color: var(--red);
+  }
+
+  .store {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; margin-bottom: 18px; overflow: hidden;
+  }
+  .store.approved { border-color: rgba(63,185,80,.55); }
+  .store.skipped { opacity: .58; }
+  .store-head {
+    display: flex; gap: 14px; align-items: flex-start;
+    padding: 16px 18px; border-bottom: 1px solid var(--line);
+  }
+  .score {
+    flex: none; width: 52px; height: 52px; border-radius: 10px;
+    display: grid; place-items: center; font-weight: 700; font-size: 18px;
+    background: var(--panel2); border: 1px solid var(--line);
+  }
+  .score small { display: block; font-size: 9px; font-weight: 500; color: var(--muted); }
+  .score.s-high { background: rgba(248,81,73,.14); border-color: rgba(248,81,73,.45); color: var(--red); }
+  .score.s-mid { background: rgba(210,153,34,.14); border-color: rgba(210,153,34,.45); color: var(--amber); }
+  .score.s-low { background: rgba(63,185,80,.12); border-color: rgba(63,185,80,.4); color: var(--green); }
+  .store-title { flex: 1; min-width: 0; }
+  .store-title h2 { margin: 0 0 3px; font-size: 16px; }
+  .store-title a { color: var(--accent); text-decoration: none; font-size: 13px;
+                   word-break: break-all; }
+  .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .tag {
+    display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px;
+    border: 1px solid var(--line); background: var(--panel2); color: var(--muted);
+    margin-right: 6px;
+  }
+  .tag.ok { color: var(--green); border-color: rgba(63,185,80,.4); }
+  .tag.warn { color: var(--amber); border-color: rgba(210,153,34,.4); }
+  .tag.bad { color: var(--red); border-color: rgba(248,81,73,.4); }
+
+  .section { padding: 16px 18px; border-bottom: 1px solid var(--line); }
+  .section:last-child { border-bottom: 0; }
+  .section h3 {
+    margin: 0 0 12px; font-size: 11px; letter-spacing: .07em;
+    text-transform: uppercase; color: var(--muted); font-weight: 600;
+  }
+  .problem {
+    border-left: 3px solid var(--line); padding: 2px 0 2px 12px; margin-bottom: 14px;
+  }
+  .problem.high { border-left-color: var(--red); }
+  .problem.medium { border-left-color: var(--amber); }
+  .problem.low { border-left-color: var(--muted); }
+  .problem h4 { margin: 0 0 5px; font-size: 14px; }
+  .problem p { margin: 3px 0; font-size: 13px; }
+  .problem .k { color: var(--muted); }
+  .empty { color: var(--muted); font-size: 13px; font-style: italic; }
+
+  .email { background: #0d1117; border: 1px solid var(--line); border-radius: 10px; }
+  .email-head {
+    padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13px;
+  }
+  .email-head div { margin: 2px 0; }
+  .email-head .k { color: var(--muted); display: inline-block; min-width: 62px; }
+  .email-body {
+    margin: 0; padding: 14px; font-size: 13.5px; white-space: pre-wrap;
+    font-family: inherit; line-height: 1.6;
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+             padding: 14px 18px; background: var(--panel2); }
+  .actions .note { font-size: 12px; color: var(--muted); margin-left: auto; }
+
+  #log {
+    background: #0d1117; border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 14px; font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--muted); max-height: 260px; overflow: auto; white-space: pre-wrap;
+  }
+  details { margin-top: 24px; }
+  summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+  .footnote { margin: 28px 0 8px; font-size: 12px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Shopify Audit &amp; Outreach Agent</h1>
+  <span class="status"><span id="dot" class="dot"></span><span id="statusText">idle</span></span>
+  <span class="spacer"></span>
+  <span class="who">
+    {{ identity.label }} ({{ identity.role }}) · {{ seen_count }} store(s) in memory ·
+    <a href="/logout">sign out</a>
+  </span>
+</header>
+
+<main>
+  <div class="controls">
+    <label for="target">New stores to find</label>
+    <input id="target" type="number" min="1" max="{{ max_target }}" value="{{ default_target }}">
+    <button id="startBtn" class="primary">Start run</button>
+    <button id="saveBtn" disabled>Save report</button>
+    <button id="dlBtn" disabled>Download report</button>
+    <span class="status" id="runMeta"></span>
+  </div>
+
+  <div id="banner" class="banner" style="display:none"></div>
+  <div id="stores"></div>
+
+  <details id="logWrap">
+    <summary>Agent activity log</summary>
+    <div id="log"></div>
+  </details>
+
+  <p class="footnote">
+    Every store is discovered live by the agent — there is no fallback list.
+    No email is ever sent by this tool; approval only marks a draft ready for you to send.
+  </p>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let lastRender = "";
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => (
+    {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]
+  ));
+}
+
+function scoreClass(score) {
+  if (score === null || score === undefined) return "";
+  if (score >= 7) return "s-high";
+  if (score >= 4) return "s-mid";
+  return "s-low";
+}
+
+function verificationTag(v) {
+  if (!v || !v.issue) return "";
+  if (v.held_up === true) return '<span class="tag ok">re-check confirmed</span>';
+  if (v.held_up === false) return '<span class="tag bad">did not reproduce</span>';
+  return '<span class="tag warn">re-check inconclusive</span>';
+}
+
+function renderStore(s) {
+  const score = s.opportunity_score;
+  const problems = (s.problems || []).map(p => `
+    <div class="problem ${esc(p.severity || "medium")}">
+      <h4>${esc(p.title)}</h4>
+      ${p.evidence ? `<p><span class="k">Observed:</span> ${esc(p.evidence)}</p>` : ""}
+      ${p.impact ? `<p><span class="k">Costs them:</span> ${esc(p.impact)}</p>` : ""}
+      ${p.fix ? `<p><span class="k">We fix:</span> ${esc(p.fix)}</p>` : ""}
+    </div>`).join("") ||
+    `<p class="empty">No specific problems recorded${s.audit_ok ? " — this store looks well optimized." : " (audit did not complete)."}</p>`;
+
+  const v = s.verification || {};
+  const verification = v.issue ? `
+    <div class="section">
+      <h3>Independent re-check</h3>
+      <p style="margin:0 0 6px;font-size:13px"><strong>${esc(v.issue)}</strong> ${verificationTag(v)}</p>
+      ${v.method ? `<p style="margin:2px 0;font-size:13px"><span class="k" style="color:var(--muted)">Method:</span> ${esc(v.method)}</p>` : ""}
+      ${v.detail ? `<p style="margin:2px 0;font-size:13px">${esc(v.detail)}</p>` : ""}
+    </div>` : "";
+
+  const o = s.outreach || {};
+  const email = o.body ? `
+    <div class="section">
+      <h3>Email proposed for this store</h3>
+      <div class="email">
+        <div class="email-head">
+          <div><span class="k">To:</span> ${esc(s.contact_email || "no public email found — use their contact form")}</div>
+          <div><span class="k">Subject:</span> ${esc(o.subject)}</div>
+        </div>
+        <pre class="email-body">${esc(o.body)}</pre>
+      </div>
+      ${(o.problems_referenced || []).length
+        ? `<p class="meta">References this store's own findings: ${o.problems_referenced.map(esc).join(" · ")}</p>`
+        : ""}
+    </div>` : `
+    <div class="section"><h3>Email proposed for this store</h3>
+      <p class="empty">No draft yet.</p></div>`;
+
+  const decided = s.decision || "pending";
+  return `
+  <div class="store ${decided}">
+    <div class="store-head">
+      <div class="score ${scoreClass(score)}">
+        ${score ?? "–"}<small>/10</small>
+      </div>
+      <div class="store-title">
+        <h2>${s.rank ? "#" + s.rank + " " : ""}${esc(s.store_name || s.url)}</h2>
+        <a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.url)}</a>
+        <div class="meta">
+          ${s.audit_ok ? "" : '<span class="tag bad">audit incomplete</span>'}
+          ${verificationTag(v)}
+          <span class="tag">${(s.problems || []).length} problem(s)</span>
+          <span class="tag">${esc(s.contact_email || "no public email")}</span>
+        </div>
+        ${s.score_reason ? `<div class="meta">${esc(s.score_reason)}</div>` : ""}
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>What we would solve for this store</h3>
+      ${problems}
+    </div>
+    ${verification}
+    ${email}
+
+    <div class="actions">
+      <button class="btn-approve ${decided === "approved" ? "on" : ""}"
+              onclick="decide(${s.id}, 'approved')" ${o.body ? "" : "disabled"}>Approve</button>
+      <button class="btn-skip ${decided === "skipped" ? "on" : ""}"
+              onclick="decide(${s.id}, 'skipped')">Skip</button>
+      <span class="note">${decided === "pending" ? "Awaiting your decision" :
+        decided === "approved" ? "Approved — will appear in the report as ready to send" :
+        "Skipped — excluded from the report's send list"}</span>
+    </div>
+  </div>`;
+}
+
+async function decide(id, decision) {
+  await fetch(`/api/stores/${id}/decision`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({decision}),
+  });
+  refresh();
+}
+
+async function refresh() {
+  let state;
+  try {
+    const resp = await fetch("/api/state");
+    if (resp.status === 401) { location.href = "/login"; return; }
+    state = await resp.json();
+  } catch (e) { return; }
+
+  $("dot").className = "dot " + (state.status === "running" ? "running" :
+    state.status === "done" ? "done" : state.status === "error" ? "error" : "");
+  $("statusText").textContent =
+    state.status === "running" ? (state.phase || "running") : state.status;
+
+  $("runMeta").textContent = state.run_tag
+    ? `run ${state.run_tag} · ${state.total_tasks} agent task(s) · ${state.total_steps} step(s)`
+    : "";
+
+  const banner = $("banner");
+  if (state.error) { banner.style.display = "block"; banner.textContent = state.error; }
+  else { banner.style.display = "none"; }
+
+  $("startBtn").disabled = state.status === "running";
+  $("startBtn").textContent = state.status === "running" ? "Running…" : "Start run";
+  $("saveBtn").disabled = !(state.stores || []).length || state.status === "running";
+  $("dlBtn").disabled = !state.report_path;
+
+  const html = (state.stores || []).map(renderStore).join("") ||
+    (state.status === "running"
+      ? '<p class="empty">Agent is out looking for stores…</p>'
+      : '<p class="empty">No run yet. Set a target and press Start run.</p>');
+  if (html !== lastRender) { $("stores").innerHTML = html; lastRender = html; }
+
+  const log = $("log");
+  const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+  log.textContent = (state.log || []).join("\n");
+  if (atBottom) log.scrollTop = log.scrollHeight;
+}
+
+$("startBtn").onclick = async () => {
+  $("startBtn").disabled = true;
+  $("logWrap").open = true;
+  const resp = await fetch("/api/run", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({target: Number($("target").value) || 5}),
+  });
+  if (!resp.ok) {
+    const data = await resp.json().catch(() => ({}));
+    $("banner").style.display = "block";
+    $("banner").textContent = data.error || "Could not start the run.";
+    $("startBtn").disabled = false;
+  }
+  refresh();
+};
+
+$("saveBtn").onclick = async () => {
+  const resp = await fetch("/api/report", {method: "POST"});
+  const data = await resp.json().catch(() => ({}));
+  if (resp.ok) {
+    $("saveBtn").textContent = `Saved (${data.approved} approved)`;
+    setTimeout(() => ($("saveBtn").textContent = "Save report"), 2500);
+  } else {
+    $("banner").style.display = "block";
+    $("banner").textContent = data.error || "Could not save the report.";
+  }
+  refresh();
+};
+
+$("dlBtn").onclick = () => { location.href = "/api/report/download"; };
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

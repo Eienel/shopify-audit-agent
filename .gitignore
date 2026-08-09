@@ -1,0 +1,10 @@
+# Never commit access keys or run memory
+access_keys.json
+seen_stores.json
+audit_report.md
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
