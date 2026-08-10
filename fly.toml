@@ -1,0 +1,36 @@
+app = "shopify-audit-agent"
+primary_region = "lhr"
+
+[build]
+
+[env]
+  APP_PORT = "8080"
+  APP_HTTPS_ONLY = "1"
+  # Kept on the volume so issued keys and the seen-store memory survive
+  # a deploy or a machine restart.
+  ACCESS_KEYS_FILE = "/data/access_keys.json"
+  SEEN_STORES_FILE = "/data/seen_stores.json"
+  REPORT_FILE = "/data/audit_report.md"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_start_machines = true
+  # Must stay false. A run is a background thread that outlives the
+  # request that started it, so a machine stopped for idleness would
+  # kill the pipeline mid-audit.
+  auto_stop_machines = false
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 25
+    hard_limit = 50
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+
+[[mounts]]
+  source = "audit_data"
+  destination = "/data"
