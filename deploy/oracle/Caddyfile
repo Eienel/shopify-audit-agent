@@ -1,0 +1,13 @@
+# Replace with your own domain, pointed at the instance's public IP with
+# an A record. Caddy then provisions and renews a Let's Encrypt cert on
+# its own, which is what lets APP_HTTPS_ONLY=1 be set safely.
+audit.example.com {
+    reverse_proxy 127.0.0.1:8080
+
+    # Runs stream progress into the page for minutes at a time; the
+    # default write timeout would cut long polls off mid-run.
+    timeouts {
+        read_body   10s
+        idle        30m
+    }
+}

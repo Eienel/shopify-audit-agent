@@ -1,0 +1,34 @@
+[Unit]
+Description=Shopify Audit Agent dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/shopify-audit-agent
+
+# Secrets live here, not in this unit file. Create it with chmod 600:
+#   COASTY_API_KEY=...
+#   APP_ACCESS_KEY=...
+#   APP_SECRET_KEY=...
+EnvironmentFile=/etc/shopify-audit-agent.env
+
+# Bound to localhost on purpose. Caddy terminates TLS and proxies in, so
+# port 8080 never needs an Oracle ingress rule or an iptables exception.
+#
+# One worker only: STATE and RESULTS in app.py live in process memory, so
+# a second worker would serve a dashboard blind to the first one's runs.
+ExecStart=/opt/shopify-audit-agent/.venv/bin/gunicorn \
+    --workers 1 \
+    --threads 8 \
+    --timeout 120 \
+    --bind 127.0.0.1:8080 \
+    --access-logfile - \
+    app:app
+
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
